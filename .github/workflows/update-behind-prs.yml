@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   update:
-    uses: lumina-w/engineering-standards/.github/workflows/shared-update-behind-prs.yml@v3.0.2
+    uses: lumina-w/engineering-standards/.github/workflows/shared-update-behind-prs.yml@v3.1.1
     with:
       runner-label: ubuntu-latest
     secrets:

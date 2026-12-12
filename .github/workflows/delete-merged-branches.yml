@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   sweep:
-    uses: lumina-w/engineering-standards/.github/workflows/delete-merged-branches.yml@v3.0.2
+    uses: lumina-w/engineering-standards/.github/workflows/delete-merged-branches.yml@v3.1.1
     with:
       runner-label: ubuntu-latest
       base_branch: main
