@@ -20,6 +20,7 @@ Default rules for every repo. A project's own `CLAUDE.md` always takes precedenc
 - [Git: check for collisions before every push](#git-check-for-collisions-before-every-push)
 - [Git: push and PR automatically, merge per repo kind](#git-push-and-pr-automatically-merge-per-repo-kind)
 - [Git: merged branches and worktrees are deleted (mandatory)](#git-merged-branches-and-worktrees-are-deleted-mandatory)
+- [Local servers and containers are stopped when the work ends (mandatory)](#local-servers-and-containers-are-stopped-when-the-work-ends-mandatory)
 - [Git: commit messages](#git-commit-messages)
 - [Pull requests](#pull-requests)
 - [Testing](#testing)
@@ -161,6 +162,18 @@ Automation that enforces it:
 
 - **Local hook**: `~/.claude/hooks/cleanup_merged_branches.py`, registered in `~/.claude/settings.json` on `SessionStart` and `UserPromptSubmit` (at most once every 12 hours per repo, stamp in `<git-common-dir>/claude-branch-cleanup.stamp`) and on `PostToolUse` after `gh pr merge` (immediately). It fetches, removes merged worktrees (`git worktree remove`, never forced), switches a main worktree sitting on a merged branch back to the integration branch, runs `git branch -D`, deletes the remote branch only if it still points at the merged commit, and runs `git worktree prune`. Outside a repo it scans the repos up to three levels below the cwd. Manual run: `python3 ~/.claude/hooks/cleanup_merged_branches.py [--dry-run] [--force] [PATH]`. Disable for one session with `CLAUDE_BRANCH_CLEANUP=0`. Tests: `bash ~/.claude/hooks/tests/test_cleanup_merged_branches.sh`.
 - **Cloud**: every GitHub repo must have "Automatically delete head branches" on (`gh api -X PATCH repos/<owner>/<repo> -F delete_branch_on_merge=true`). Cloud sessions do not load `~/.claude`, and their containers are thrown away, so GitHub deletes the remote branch on merge; a cloud session that merges a PR still deletes the branch itself if it survived.
+
+## Local servers and containers are stopped when the work ends (mandatory)
+
+Containers and servers left running after a task eat memory, hold ports and leave stale stacks that the next session mistakes for live ones. Every agent, on any machine, cleans up what it started.
+
+- Before a task ends (PR opened, work handed back, or the session stopping), stop every dev server, watcher, background process and container you started for it, in local or dev: `docker compose down` from the same directory and with the same `-f` files and project name you used to start it, then `kill` your own background processes by PID.
+- Remove the stopped containers your task created (`docker compose down` already does). Never pass `-v` or delete volumes: databases and caches stay for the next run.
+- Stop only what your task started. Something another session or I started is reported, not stopped, unless I ask.
+- Keep a stack running only when I ask to keep it up (for example, to check something in the browser), and say in the reply which ones you left running and on which ports.
+- Docker engines on the workstation: Docker Desktop (context `desktop-linux`) and the rootless fallback (`docker --context rootless`). Check both: `docker --context <ctx> ps`.
+- Never stop or remove deployed environments (the shared `dev`, `stg` or prod servers): this rule covers stacks an agent brings up for its own work.
+- Removing a worktree (see the previous section) first requires `docker compose down` for any stack started from it.
 
 ## Git: commit messages
 
