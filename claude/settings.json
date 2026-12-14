@@ -219,6 +219,22 @@
             "if": "Bash(gh pr merge*)",
             "timeout": 120,
             "statusMessage": "Cleaning merged branches..."
+          },
+          {
+            "type": "command",
+            "command": "python3 $HOME/.claude/hooks/stack_cleanup.py --record",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 $HOME/.claude/hooks/stack_cleanup.py --teardown",
+            "timeout": 15
           }
         ]
       }

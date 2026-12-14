@@ -55,7 +55,7 @@ One convention, used everywhere: **the repo is cloned to
 | Path in this repo | Restored to | How |
 |---|---|---|
 | `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | **copy** of the committed file |
-| `claude/hooks/` (11 hooks, `lib/`, `tests/`) | `~/.claude/hooks/` | **copy** of the committed directory |
+| `claude/hooks/` (12 hooks, `lib/`, `tests/`) | `~/.claude/hooks/` | **copy** of the committed directory |
 | `claude/skills/docs-sync/` | `~/.claude/skills/docs-sync/` | symlink (one per skill) |
 | `claude/settings.json` | `~/.claude/settings.json` | **copy**, only when missing (or with `--settings`) |
 | `restore.sh` | n/a | installs everything above |
@@ -103,7 +103,8 @@ are excluded from all of it. It covers:
 - `hooks`: registers every hook below. `PreToolUse` on `Bash` for the
   guards (plus `Write` for the file naming guard), `Stop` for the docs reminder, and `SessionStart`,
   `UserPromptSubmit` and `PostToolUse` (after `gh pr merge`) for the merged
-  branch cleanup. Project-specific hooks (such as a `SessionStart` that pulls
+  branch cleanup, and `PostToolUse` on `Bash` plus `SessionEnd` for the stack
+  cleanup. Project-specific hooks (such as a `SessionStart` that pulls
   one project's docs) stay out of this copy; register them in that project's
   own `.claude/settings.json`.
 - `enabledPlugins`: the plugins to reinstall on a new machine.
@@ -208,6 +209,21 @@ merged into the integration branch (`dev`, or the default branch). Runs on
 `SessionStart` and `UserPromptSubmit` (at most once every 12 hours per repo)
 and right after `gh pr merge`. Never deletes unmerged work, dirty or locked
 worktrees, or protected branches. Manual run and options are in its header.
+
+### `claude/hooks/stack_cleanup.py`: stack cleanup at session end
+
+Backstop for the rule "Local servers and containers are stopped when the work
+ends". `PostToolUse` on `Bash` records, per session, each `docker compose ...
+up|run|start|create|watch` (directory, context, `-f`, `-p`,
+`--project-directory`, `--env-file`, `--profile`) and each container printed
+by `docker run -d`; a matching `compose down` drops the record. On
+`SessionEnd` it runs `docker compose <same options> down --remove-orphans`
+(never `-v`) and `docker rm -f` for those, detached, logging to
+`~/.claude/state/stack-cleanup/cleanup.log`. Stacks started by hand or by
+other sessions are never touched. To leave this session's stacks up, the
+agent runs `python3 ~/.claude/hooks/stack_cleanup.py --keep` (only when the
+owner asks); `CLAUDE_KEEP_STACKS=1` disables the teardown. `--list` shows the
+records. Processes detached with `nohup` or `setsid` are not tracked.
 
 ### `claude/hooks/tests/`
 
