@@ -1,0 +1,192 @@
+{
+  "$comment": "Single source for the dev -> stg -> main flow's branch and repo settings. This repo's repo-sync workflow applies this file when a release tag is pushed (or on a manual dispatch) and checks it daily (read-only), applying the same branch protection and repo settings to every managed repo. Consumers must read it, never copy these values into their own files.",
+  "chain": [
+    "dev",
+    "stg",
+    "main"
+  ],
+  "branch_naming": {
+    "prefix_pattern": "<type>/<short-kebab-case-description>",
+    "types": [
+      "feat",
+      "feature",
+      "fix",
+      "chore",
+      "refactor",
+      "docs",
+      "test",
+      "security"
+    ],
+    "exempt": [
+      "renovate/*",
+      "dependabot/*"
+    ],
+    "enforced_by_ci": false
+  },
+  "branches": {
+    "dev": {
+      "push_allowlist": {
+        "users": [
+          "wavival"
+        ],
+        "teams": [],
+        "apps": [
+          "lumina-w-automerge",
+          "lumina-w-release"
+        ],
+        "note": "Only these identities can push or merge into dev. automerge-dev.yml arms auto-merge as the lumina-w-automerge App, so GitHub merges a green PR as that App; lumina-w-release merges the engineering-standards upgrade PRs. AI agents (the luminaw-agents App) are left out: they only open PRs and never merge or arm auto-merge."
+      },
+      "receives_from": null,
+      "merge_method_into_this_branch": "merge",
+      "require_branch_up_to_date": true,
+      "required_approving_review_count": 0,
+      "restrict_deletion": true,
+      "restrict_force_push": true,
+      "auto_merge": {
+        "enabled": true,
+        "excludes_forks": true,
+        "excludes_authors": [
+          "renovate[bot]",
+          "dependabot[bot]",
+          "lumina-w-release[bot]"
+        ]
+      },
+      "require_pull_request": true,
+      "enforce_admins": true,
+      "require_code_owner_reviews": true,
+      "pull_request_bypass_apps": [
+        "lumina-w-release"
+      ],
+      "code_owner_reviews_note": "A PR that changes a path the branch's CODEOWNERS gives to the owner (templates/codeowners/CODEOWNERS: .github/workflows/, .github/actions/ and CODEOWNERS itself) waits for the owner's approval instead of auto-merging, so no workflow an agent writes reaches the integration branch unreviewed. repo-sync turns it on only on a branch whose CODEOWNERS covers /.github/workflows/. The apps in pull_request_bypass_apps skip that review when they merge: lumina-w-release arms auto-merge on its own engineering-standards upgrade PRs, which change only reviewed refs."
+    },
+    "stg": {
+      "push_allowlist": {
+        "users": [
+          "wavival"
+        ],
+        "teams": [],
+        "apps": [
+          "lumina-w-automerge"
+        ],
+        "note": "Only these identities can push or merge into stg (GitHub branch protection restrictions, enforced for admins too). The owner merges by hand; the scheduled dev -> stg promotion merges as the lumina-w-automerge App. AI agents, the Claude GitHub App and every other app or bot account are left out on purpose, so a merge attempted with their identity is refused by GitHub."
+      },
+      "receives_from": "dev",
+      "merge_method_into_this_branch": "merge",
+      "require_branch_up_to_date": false,
+      "required_approving_review_count": 0,
+      "restrict_deletion": true,
+      "restrict_force_push": true,
+      "promotion": {
+        "automatic": true,
+        "schedule_cron": "0 10 * * *",
+        "schedule_note": "05:00 Colombia time. Outside this scheduled run (or its manual dispatch, which runs the same merge condition), only the owner merges into stg, by hand. No AI agent merges into stg or arms auto-merge on a PR into stg.",
+        "merge_condition": "Merged only when every check on the promotion PR head is green (passed or skipped), the required ones included, and the head did not move while waiting. Any failed, cancelled, timed-out or pending check, or a required check that never reported, leaves the PR open. No auto-merge fallback.",
+        "conflict_resolution": "A branch off stg with `git merge -s ours main`, tree identical to stg, PR into stg."
+      },
+      "require_pull_request": true,
+      "enforce_admins": true
+    },
+    "main": {
+      "push_allowlist": {
+        "users": [
+          "wavival"
+        ],
+        "teams": [],
+        "apps": [],
+        "note": "Only these accounts can push or merge into this branch (GitHub branch protection restrictions, enforced for admins too). The owner merges by hand and is the only identity admitted: no promotion, App or token merges into main. AI agents, the Claude GitHub App and every other app or bot account are left out on purpose, so a merge attempted with their identity is refused by GitHub."
+      },
+      "receives_from": "stg",
+      "merge_method_into_this_branch": "merge",
+      "require_branch_up_to_date": false,
+      "required_approving_review_count": 0,
+      "restrict_deletion": true,
+      "restrict_force_push": true,
+      "promotion": {
+        "automatic": false,
+        "note": "Always merged by the owner, by hand. No AI agent, bot or workflow merges into main or arms auto-merge on a PR into main, in any repo that has dev or stg. Green checks are a precondition, never a trigger.",
+        "auto_merge_allowed": false,
+        "enforcement": "shared-validate-pr-base.yml fails its required check while auto-merge is armed on a PR into stg or main; shared-promote-dev-to-stg.yml only ever merges dev into stg; the global Claude Code guard denies any agent merge into stg or main; push_allowlist leaves every identity but the owner out of stg and main."
+      },
+      "require_pull_request": true,
+      "enforce_admins": true
+    }
+  },
+  "merge_method_note": "Every merge uses a merge commit, never a squash (owner decision of 2026-12-02 for PRs into dev). For dev -> stg and stg -> main it is also required: a squash drops the source branch's history, so a later edit to lines a promotion already carried conflicts on the next promotion PR, and GitHub runs no checks on a conflicting PR.",
+  "required_checks": {
+    "dev": [
+      "pr-title / PR title (Conventional Commits)",
+      "validate-base / PR base must follow dev -> stg -> main",
+      "commitlint / Conventional Commits",
+      "gitleaks / Secret scan (gitleaks)",
+      "ci / gate",
+      "audit / pip-audit",
+      "audit / bandit",
+      "audit / npm-audit",
+      "audit / pnpm-audit",
+      "analyze / analyze"
+    ],
+    "stg": [
+      "validate-base / PR base must follow dev -> stg -> main",
+      "ci / gate",
+      "gitleaks / Secret scan (gitleaks)"
+    ],
+    "main": [
+      "validate-base / PR base must follow dev -> stg -> main",
+      "ci / gate",
+      "gitleaks / Secret scan (gitleaks)"
+    ]
+  },
+  "required_checks_note": "Each branch requires the checks listed here when the matching caller actually runs for that branch. dev includes commit and title validation and applicable dependency and security audits. stg and main additionally require the secret scan and CI gate. Repository-specific jobs are configured in repo-sync. Do not enable a check until a matching PR run proves its exact name and trigger; a missing caller must remain visible in the dry-run report.",
+  "enforcement": {
+    "mechanism": "classic_branch_protection",
+    "reason": "Require pull requests with zero approvals, enforce protection for administrators, and forbid force pushes and deletions. repo-sync applies it on every release tag; review the dry run of the push to main that changes it before releasing.",
+    "scope": "Managed product and documentation repositories with the dev to stg to main flow."
+  },
+  "branch_cleanup": {
+    "schedule_cron": "30 4,16 * * *",
+    "target_branch": "dev",
+    "never_deletes": [
+      "dev",
+      "stg",
+      "main",
+      "the repo's default branch",
+      "protected branches",
+      "fork branches",
+      "branches with an open PR"
+    ]
+  },
+  "secret_scanner": "gitleaks",
+  "repo_settings": {
+    "delete_head_branches_on_merge": true,
+    "allowed_merge_methods": {
+      "dev": [
+        "merge"
+      ],
+      "stg": [
+        "merge"
+      ],
+      "main": [
+        "merge"
+      ]
+    }
+  },
+  "required_baseline_checks": {
+    "dev": [
+      "pr-title / PR title (Conventional Commits)",
+      "commitlint / Conventional Commits",
+      "validate-base / PR base must follow dev -> stg -> main",
+      "gitleaks / Secret scan (gitleaks)",
+      "ci / gate"
+    ],
+    "stg": [
+      "validate-base / PR base must follow dev -> stg -> main",
+      "gitleaks / Secret scan (gitleaks)",
+      "ci / gate"
+    ],
+    "main": [
+      "validate-base / PR base must follow dev -> stg -> main",
+      "gitleaks / Secret scan (gitleaks)",
+      "ci / gate"
+    ]
+  }
+}
