@@ -11,16 +11,6 @@ A closed item is deleted (its history stays in git and the pull requests).
 
 ## Pending
 
-- [ ] **Find why `review / Claude Code Review` fails on every PR.** Since
-  2026-12-12 it fails in about 30 ms with cost 0 and no message, in this repo
-  and in `lumina-w/w-ui`. Ruled out: the model (`claude-sonnet-5` and
-  `claude-sonnet-5-5` both answer), the plugin install and the OAuth token
-  (rotated many times). `claude-code-action@v1` is a floating tag and v1.0.298
-  was released right before the first failure. The caller now uses
-  `lumina-w/agents` `@v6.1.2`, whose "Explain a review that failed before
-  starting" step prints the real cause; read it on the first PR that does not
-  change the workflow. If the action is the cause, pin it to v1.0.297 in
-  `lumina-w/agents`. The check is not required, so nothing is blocked meanwhile.
 - [ ] **Describe the file naming guard in the global instructions.**
   `claude/hooks/guard_file_naming.py` (#117, #119) is registered and documented
   in the README, but `claude/CLAUDE.md` does not mention it, so the model only
