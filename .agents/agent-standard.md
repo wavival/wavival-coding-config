@@ -45,6 +45,7 @@ Every product repository has, committed:
 | `.agents/agent-standard.md` | Every agent, through `AGENTS.md`                     | Byte-for-byte copy of this file. Never edited in the repo: change it here, then recopy.  |
 | `CLAUDE.md`                 | Claude Code                                          | Imports `@AGENTS.md`, so Claude reads the same text, plus `@.claude/shared-git-flow.md`. |
 | `.claude/settings.json`     | Claude Code                                          | Registers the layer 2 hooks of this package, written by `setup.sh --claude`.             |
+| `.claude/standards/`        | Claude Code                                          | The layer 2 hooks themselves, copied from this package. Never edited in the repo.        |
 
 Templates for `AGENTS.md` and `CLAUDE.md` are in `templates/agents/`.
 
@@ -276,15 +277,37 @@ collides, and stop.
 
 Rules in prose rely on the agent following them. These layers do not:
 
-| Layer                                  | Where                               | Applies to                         | Can a person skip it                         |
-| -------------------------------------- | ----------------------------------- | ---------------------------------- | -------------------------------------------- |
-| 1. Git hooks (`hooks/`)                | Every clone where `setup.sh` ran    | Any agent and any person           | Yes, `--no-verify` or not running `setup.sh` |
-| 2. Claude Code hooks (`claude-hooks/`) | `.claude/settings.json` of the repo | Claude Code sessions               | Yes, by editing local settings               |
-| 3. CI and branch protection            | GitHub                              | Everything that reaches the remote | No                                           |
+| Layer                                  | Where                            | Applies to                         | Can a person skip it                         |
+| -------------------------------------- | -------------------------------- | ---------------------------------- | -------------------------------------------- |
+| 1. Git hooks (`hooks/`)                | Every clone where `setup.sh` ran | Any agent and any person           | Yes, `--no-verify` or not running `setup.sh` |
+| 2. Claude Code hooks (`claude-hooks/`) | `.claude/standards/` of the repo | Claude Code sessions               | Yes, by editing local settings               |
+| 3. CI and branch protection            | GitHub                           | Everything that reaches the remote | No                                           |
 
-Layer 3 is the real gate: commit lint, PR title, PR base validation, required
-checks and protected branches reject what breaks the rules whatever tool
-produced it. Layers 1 and 2 only make the agent find out earlier.
+Layer 3 is the real gate: commit lint, PR title, PR base validation,
+`shared-agent-standard.yml`, required checks and protected branches reject
+what breaks the rules whatever tool produced it. Layers 1 and 2 make the agent
+find out before anything leaves the machine.
+
+The layer 2 hooks are committed in `.claude/standards/`, so they run in every
+clone, worktree and cloud session with no install step. Beyond the git rules
+they enforce:
+
+- [Develop inside the container](#develop-inside-the-container): the project
+  toolchain (package managers, test runners, linters, `python -m pytest`,
+  `manage.py`) is denied on the host when the repo has a Compose file, with
+  the `docker compose` command to use instead; in a repo without one it asks.
+  Inside a container, and in a remote or CI session with no Docker, it allows.
+- The em-dash: no file write, edit or command may contain it, and a chat reply
+  that does is sent back to be rewritten. The pre-commit hook rejects added
+  lines with it, and `shared-agent-standard.yml` rejects a pull request that
+  adds one.
+- This standard in context: at every session start, resume and compaction,
+  the whole of `.agents/agent-standard.md` and the state of the repo's Docker
+  environment are added to the session, so no summary can drop a rule.
+
+`shared-agent-standard.yml` also fails a pull request when `.claude/standards/`
+is missing, differs from its release or is not registered in
+`.claude/settings.json`.
 
 ## Setting up a collaborator's machine
 
@@ -293,11 +316,12 @@ run in worktrees of it, see [Before the first change](#before-the-first-change))
 
 1. Install the repo's dependencies, which include `@lumina-w/dev-standards`.
 2. Run `bash node_modules/@lumina-w/dev-standards/setup.sh --claude`. It
-   installs the git hooks and the Claude Code hook links, and registers the
-   hooks in `.claude/settings.json`. It needs `jq`.
+   installs the git hooks, copies the Claude Code hooks into
+   `.claude/standards/` and registers them in `.claude/settings.json`; commit
+   both. It needs `jq`. Every later release refreshes them through its
+   upgrade PR.
 3. Open the repo in the agent. Claude Code asks once to trust the project
-   settings; accept them, or the layer 2 hooks do not run. Until `setup.sh`
-   has run, Claude Code reports that the hook scripts are missing.
+   settings; accept them, or the layer 2 hooks do not run.
 4. Keep personal preferences in user-level config (`~/.claude/CLAUDE.md`,
    `~/.codex/AGENTS.md` and similar), never in the repo.
 
