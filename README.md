@@ -128,8 +128,11 @@ are excluded from all of it. It covers:
   Exclusions match the command text: a command with a `VAR=value` prefix
   stays sandboxed, so pass values through `--env-file` instead.
 - `model`, `theme`, notification flags and `autoMode`.
-- `autoMode.environment` still lists the `.env` paths and the trusted repo of
-  one specific project (terracore). Adjust it for the projects on each machine.
+- `autoMode.environment` describes the owner's workstation: the `lumina-w` org
+  and the `wavival` account as trusted sources, WSL2 with Docker Desktop, HTTPS
+  only, the repos under `~/Projects/luminaw/` and `~/Projects/wavival/` as
+  trusted, and `.env` files and prod compose files as sensitive. Adjust it on
+  a machine that differs.
 
 ### `claude/hooks/guard_branch_scoped_git.sh`: branch guard
 
@@ -444,8 +447,8 @@ Then:
 1. Restart Claude Code.
 2. Authenticate again: credentials are not stored here.
 3. Reinstall any plugin that did not come back on its own (`/plugin`).
-4. Adjust `autoMode.environment` in `~/.claude/settings.json` for the projects
-   on this machine.
+4. Adjust `autoMode.environment` in `~/.claude/settings.json` if this machine
+   differs from the owner's WSL2 workstation.
 5. Install `jq`, which the branch guard needs.
 
 ### If `~/.claude/` already has content
