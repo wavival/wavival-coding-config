@@ -55,9 +55,10 @@
       "Bash(sops decrypt *)"
     ],
     "ask": [
-      "Bash(sqlmap *)",
+      "Bash(curl *-X *api.vercel.com*)",
       "Bash(ffuf *)",
-      "Bash(flatpak run org.zaproxy.ZAP *)"
+      "Bash(flatpak run org.zaproxy.ZAP *)",
+      "Bash(sqlmap *)"
     ]
   },
   "model": "sonnet",
@@ -251,7 +252,18 @@
     "claude-md-management@claude-plugins-official": true,
     "claude-code-setup@claude-plugins-official": true,
     "code-review@claude-plugins-official": true,
-    "code-simplifier@claude-plugins-official": true
+    "code-simplifier@claude-plugins-official": true,
+    "codex@openai-codex": true,
+    "commit@better-claude": true,
+    "context-meter@better-claude": true,
+    "image-preview@better-claude": true,
+    "narrator@better-claude": true,
+    "quick-peek@better-claude": true,
+    "sub-meter@better-claude": true,
+    "time-machine@better-claude": true,
+    "warp@claude-code-warp": true,
+    "stripe@claude-plugins-official": true,
+    "hostinger@claude-plugins-official": true
   },
   "theme": "dark-ansi",
   "inputNeededNotifEnabled": true,
@@ -302,6 +314,35 @@
         "github.com",
         "api.github.com"
       ]
+    }
+  },
+  "outputStyle": "Concise",
+  "autoUpdatesChannel": "latest",
+  "env": {
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "url.https://github.com/.insteadOf",
+    "GIT_CONFIG_VALUE_0": "git@github.com:",
+    "GIT_CONFIG_KEY_1": "url.https://github.com/.insteadOf",
+    "GIT_CONFIG_VALUE_1": "ssh://git@github.com/"
+  },
+  "extraKnownMarketplaces": {
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
+      }
+    },
+    "better-claude": {
+      "source": {
+        "source": "github",
+        "repo": "midudev/better-claude"
+      }
+    },
+    "claude-code-warp": {
+      "source": {
+        "source": "github",
+        "repo": "warpdotdev/claude-code-warp"
+      }
     }
   }
 }
