@@ -9,7 +9,8 @@
 # runs: the staged diff; plus tracked changes for `-a`; plus what an earlier
 # `git add` in the same command would stage (whole tree for -A/-u/., only the
 # named paths otherwise, untracked files included unless -u); plus the named
-# paths of `git commit <paths>`. Content that the same command creates before
+# paths of `git commit <paths>`. Concluding a merge (MERGE_HEAD exists), a
+# staged line counts only when it is new against both parents. Content that the same command creates before
 # committing is not on disk yet and cannot be seen: that is a gap of this hook.
 #
 # Ask when the directory of a commit cannot be resolved statically (the diff
@@ -102,8 +103,15 @@ while IFS= read -r call; do
     done
   fi
 
-  # 2. What the commit adds.
-  collect < <(scan_diff "$dir" --cached)
+  # 2. What the commit adds. Concluding a merge, a line counts only when it
+  # is new against both parents; otherwise every line the merged branch
+  # brings in would look added.
+  merge_head=$(git -C "$dir" rev-parse -q --verify MERGE_HEAD 2>/dev/null || true)
+  if [ -n "$merge_head" ]; then
+    collect < <(comm -12 <(scan_diff "$dir" --cached | sort) <(scan_diff "$dir" --cached "$merge_head" | sort))
+  else
+    collect < <(scan_diff "$dir" --cached)
+  fi
   if [ "$(jq -r '.all' <<<"$call")" = true ]; then
     collect < <(scan_diff "$dir")
   fi

@@ -238,6 +238,33 @@ printf 'clean\n' >"$E/f.txt"
 git -C "$E" add f.txt
 run none 'git commit -m "feat(core): init"' "$E"
 
+echo "== concluding a merge: only lines new against both parents count =="
+M="$T/merge"
+mkdir "$M"
+gm() { git -c user.name=t -c user.email=t@example.com -C "$M" "$@" >/dev/null 2>&1; }
+gm init -b dev
+lines 'base' >"$M/shared.txt"
+lines 'one' >"$M/conflict.txt"
+gm add -A
+gm commit -m "chore(core): seed"
+gm checkout -b feature/m
+lines 'one' 'feature side' >"$M/conflict.txt"
+gm commit -am "feat(core): feature side"
+gm checkout dev
+lines 'base' "from dev ${EM} legacy" >"$M/shared.txt"
+lines 'one' 'dev side' >"$M/conflict.txt"
+gm commit -am "chore(core): dev side"
+gm checkout feature/m
+gm merge dev
+lines 'one' 'feature side' 'dev side' >"$M/conflict.txt"
+gm add conflict.txt
+run none 'git commit --no-edit' "$M"
+lines 'one' 'feature side' "resolved ${EM} badly" >"$M/conflict.txt"
+gm add conflict.txt
+run deny 'git commit --no-edit' "$M"
+expect_reason 'git commit --no-edit' 'conflict.txt:3' "$M"
+gm merge --abort
+
 echo "== heredocs, comments and quoted text that merely mention it =="
 fresh
 run none $'cat > notes.md <<\'EOF\'\ncommit this: git commit -m "x '"${EM}"$' y"\nEOF\necho done'
