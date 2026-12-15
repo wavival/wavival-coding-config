@@ -107,7 +107,20 @@ are excluded from all of it. It covers:
   cleanup. Project-specific hooks (such as a `SessionStart` that pulls
   one project's docs) stay out of this copy; register them in that project's
   own `.claude/settings.json`.
+- `permissions.ask`: the web testing tools from the table in
+  [Workstation tools](#workstation-tools), plus `curl -X` calls to
+  `api.vercel.com`, which change live Vercel state.
 - `enabledPlugins`: the plugins to reinstall on a new machine.
+  `extraKnownMarketplaces` declares the third-party marketplaces some of them
+  come from (`openai-codex`, `better-claude`, `claude-code-warp`), so `/plugin`
+  can find them on a fresh install. Marketplaces installed from a local
+  directory are left out: their path only exists on one machine.
+- `env`: two `url.https://github.com/.insteadOf` rules passed to git through
+  `GIT_CONFIG_*`, so every git command an agent runs reaches GitHub over HTTPS
+  even when a remote is written as SSH. Agents never use SSH (see
+  [Workstation access model](#workstation-access-model)). A machine that gives
+  agents their own GitHub identity sets `GH_CONFIG_DIR` in its live copy only.
+- `outputStyle` (`Concise`) and `autoUpdatesChannel` (`latest`).
 - `sandbox`: Bash runs sandboxed, except `docker compose`, `docker info`,
   `docker ps` and `docker network`, which need the Docker socket the sandbox
   blocks (every container runs in Docker). `network.allowedDomains` lets
