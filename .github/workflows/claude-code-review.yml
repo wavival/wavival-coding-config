@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   review:
-    uses: lumina-w/agents/.github/workflows/shared-claude-code-review.yml@v5
+    uses: lumina-w/agents/.github/workflows/shared-claude-code-review.yml@v6.1.2
     with:
       runner-label: ubuntu-latest
       model: claude-sonnet-5
