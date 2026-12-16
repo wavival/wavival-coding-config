@@ -58,7 +58,9 @@ Only comment when it explains something the code does not say by itself. No comm
 
 ## Git: one branch per task
 
-Every task lives on its own branch and in its own PR. Mixing two tasks on one branch makes the PR unreviewable and ties the fate of one to the other.
+Every task lives on its own branch and in its own PR. Mixing two unrelated tasks on one branch makes the PR unreviewable and ties the fate of one to the other.
+
+**A task is everything I ask for in one request: one branch and one single PR for all of it.** Never split a request into several PRs because it has several parts (assets, ordering, tokens, checks): I always work with one PR. If a part truly cannot share the PR (another repo, a blocked dependency), say why and ask before splitting.
 
 - Before the first change (edit, create, delete), decide the branch:
   - On the default branch (`main`, `master`, `trunk`): create a branch and switch to it. Do not ask, just do it and tell me which one you created.
