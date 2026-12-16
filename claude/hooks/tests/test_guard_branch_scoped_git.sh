@@ -68,6 +68,14 @@ run none "gh pr create --base main --head stg --fill"
 run none "gh pr create --base=stg --head=dev --fill"
 run deny "gh pr create --base main --head lumina-w:docs/topic"
 
+# The flow is the target repo's: a `cd` into a main-only repo before the
+# command makes it the repo, whatever the session folder is.
+M="$T/main-only"
+git init -q "$M"
+git -C "$M" commit -q --allow-empty -m init
+run none "cd $M && gh pr create --base main --head docs/topic --fill"
+run deny "cd $R && gh pr create --base main --head docs/topic --fill"
+
 # gh pr merge with no way to reach GitHub: ask, never let it through silently.
 got=$(jq -nc --arg c "gh pr merge 1 --merge" --arg d "$R" '{tool_input:{command:$c},cwd:$d}' |
   PATH="/usr/bin:/bin" GH_HOST=invalid.example GH_TOKEN=x bash -c 'gh() { return 1; }; export -f gh; bash "$0"' "$HOOK" |
@@ -113,6 +121,12 @@ stub ask main 1 "" "gh api graphql -f query='mutation { mergePullRequest(input: 
 stub ask main 1 "" "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {pullRequestId: \"x\"}) { clientMutationId } }'"
 stub none main 1 "" "gh pr view 5 --json state"
 stub none main 1 "" "echo merge requests are fine"
+
+# gh pr create -R: the flow is checked on GitHub, not in the session folder.
+stub none main "" "" "gh pr create -R o/r --base main --head docs/topic --fill"
+stub deny main 1 "" "gh pr create -R o/r --base main --head docs/topic --fill"
+stub none main 1 "" "gh pr create -R o/r --base dev --head docs/topic --fill"
+stub ask main "" 1 "gh pr create -R o/r -B main -H docs/topic --fill"
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

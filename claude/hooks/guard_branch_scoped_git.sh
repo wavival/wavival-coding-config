@@ -260,7 +260,9 @@ repo_has_stg_local() {
 }
 
 # 10. gh pr create: in a flow repo, a PR into main must come from stg and a
-#     PR into stg from dev.
+#     PR into stg from dev. The flow is judged on the repo the PR targets, not
+#     on the session folder: `-R owner/repo` is checked on GitHub, and a
+#     `cd <dir> &&` right before the command makes <dir> the repo.
 ghc_re='(^|[;&|]|&&|\|\|)[[:space:]]*gh[[:space:]]+pr[[:space:]]+create([[:space:]]+(.*))?$'
 if [[ $flat =~ $ghc_re ]]; then
   cargs="${BASH_REMATCH[3]:-}"
@@ -268,17 +270,44 @@ if [[ $flat =~ $ghc_re ]]; then
   read -r -a ctoks <<<"$cargs"
   cbase=""
   chead=""
+  crepo=""
   for i in "${!ctoks[@]}"; do
     case "${ctoks[$i]}" in
       -B|--base) cbase="${ctoks[$((i+1))]:-}" ;;
       --base=*) cbase="${ctoks[$i]#--base=}" ;;
       -H|--head) chead="${ctoks[$((i+1))]:-}" ;;
       --head=*) chead="${ctoks[$i]#--head=}" ;;
+      -R|--repo) crepo="${ctoks[$((i+1))]:-}" ;;
+      --repo=*) crepo="${ctoks[$i]#--repo=}" ;;
     esac
   done
+  cd_re='(^|[;&|])[[:space:]]*cd[[:space:]]+([^;&|[:space:]]+)[[:space:]]*(&&|;)[[:space:]]*gh[[:space:]]+pr[[:space:]]+create'
+  if [[ $flat =~ $cd_re ]]; then
+    cdir="${BASH_REMATCH[2]}"
+    case "$cdir" in
+      "~"|"~/"*) cdir="$HOME${cdir#\~}" ;;
+      /*) ;;
+      *) cdir="$cwd/$cdir" ;;
+    esac
+    [ -d "$cdir" ] && cwd="$cdir"
+  fi
   chead="${chead##*:}"
   [ -z "$chead" ] && chead=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
-  if repo_has_dev || repo_has_stg_local; then
+  cflow=""
+  if [ -n "$crepo" ] && protected_ref "$cbase"; then
+    case "$crepo" in
+      *'$'*|*'`'*) ask "gh pr create -R $crepo hacia '$cbase': repo variable, no puedo verificar si sigue el flujo dev -> stg -> main." ;;
+    esac
+    [[ "$crepo" == */* ]] || crepo="$(git -C "$cwd" remote get-url origin 2>/dev/null | sed -E 's#^.*[:/]([^/]+)/[^/]+$#\1#')/$crepo"
+    timeout 10 gh api "repos/$crepo" --silent >/dev/null 2>&1 ||
+      ask "gh pr create -R $crepo hacia '$cbase': no pude consultar el repo en GitHub para saber si sigue el flujo dev -> stg -> main."
+    for b in dev stg; do
+      timeout 10 gh api "repos/$crepo/branches/$b" --silent >/dev/null 2>&1 && cflow=1
+    done
+  elif [ -z "$crepo" ] && { repo_has_dev || repo_has_stg_local; }; then
+    cflow=1
+  fi
+  if [ -n "$cflow" ]; then
     case "$cbase" in
       main) [ "$chead" = "stg" ] || deny "gh pr create hacia main desde '$chead': en un repo con flujo dev -> stg -> main, un PR a main solo puede venir de stg." ;;
       stg) [ "$chead" = "dev" ] || deny "gh pr create hacia stg desde '$chead': en un repo con flujo dev -> stg -> main, un PR a stg solo puede venir de dev." ;;
