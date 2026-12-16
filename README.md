@@ -86,8 +86,9 @@ are excluded from all of it. It covers:
   (except end-user copy, which follows the project).
 - No em dashes anywhere.
 - Response style and code comment rules.
-- Git: one branch per task, branch naming, never committing on the default
-  branch.
+- Git: one branch per task, where a task is everything asked in one request
+  (one single PR for all of it), branch naming, never committing on the
+  default branch.
 - Git: the dev/stg/main flow for repos that use it (the fallback described
   above), issue labels and issue templates.
 - Git: collision checks before every commit and every push.
