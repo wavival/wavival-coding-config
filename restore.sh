@@ -95,21 +95,25 @@ copy_item() {
     say ok "$dest (identical copy)"
     return
   fi
+  # Staged next to the destination first, so the old copy is only moved aside
+  # once the new one is complete: hooks that fire while this runs (the other
+  # SessionStart hooks, the first PreToolUse guards) find a directory in
+  # place except between the two renames below.
+  local staged="$dest.new.$$" old="$dest.old.$$"
+  say copy "$src -> $dest"
+  act cp -a "$src" "$staged"
   if [[ -L "$dest" ]]; then
     # A link from the old layout: nothing of its own to keep.
     say replace "$dest"
     act rm -f "$dest"
   elif [[ -e "$dest" && -n "$PREV_COMMIT" ]] && same "$STAGE/prev/claude/$rel" "$dest"; then
     say replace "$dest (unmodified copy of ${PREV_COMMIT:0:7})"
-    act rm -rf "$dest"
+    act mv "$dest" "$old"
   elif [[ -e "$dest" ]]; then
     backup_existing "$dest"
   fi
-  say copy "$src -> $dest"
-  # Staged next to the destination, then renamed: a hook that is running
-  # keeps its open file while the directory is replaced.
-  act cp -a "$src" "$dest.new.$$"
-  act mv "$dest.new.$$" "$dest"
+  act mv "$staged" "$dest"
+  act rm -rf "$old"
 }
 
 # A byte-for-byte copy: the hook commands use a literal $HOME (expanded by the

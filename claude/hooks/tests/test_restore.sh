@@ -83,5 +83,21 @@ check "differing settings.json is reported" 1 "$(grep -c '^keep' <<<"$out")"
 bash "$R/restore.sh" --settings >/dev/null
 check "--settings replaces it" '{"a": 1}' "$(cat "$C/settings.json")"
 
+# A hook that fires while restore.sh runs must still find ~/.claude/hooks:
+# a cp shim records whether it exists while the new copy is being written.
+mkdir -p "$T/bin"
+cat >"$T/bin/cp" <<SHIM
+#!/usr/bin/env bash
+[ -e "$C/hooks/demo.sh" ] && echo present >>"$T/during-copy" || echo missing >>"$T/during-copy"
+exec /bin/cp "\$@"
+SHIM
+chmod +x "$T/bin/cp"
+printf '#!/usr/bin/env bash\necho hook v2\n' >"$R/claude/hooks/demo.sh"
+git -C "$R" commit -q -am "chore(config): hooks v2"
+PATH="$T/bin:$PATH" bash "$R/restore.sh" >/dev/null
+check "hooks stay in place while the new copy is written" 0 "$(grep -c missing "$T/during-copy")"
+check "hooks are replaced" 1 "$(grep -c 'hook v2' "$C/hooks/demo.sh")"
+check "no staged or retired copy is left" 0 "$(find "$C" -maxdepth 1 -name 'hooks.*' | wc -l)"
+
 echo "restore: $pass passed, $fail failed"
 [ "$fail" = 0 ]
