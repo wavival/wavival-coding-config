@@ -18,7 +18,7 @@ Default rules for every repo. A project's own `CLAUDE.md` always takes precedenc
   - [Issue templates (`.github/ISSUE_TEMPLATE/`)](#issue-templates-githubissue_template)
 - [Git: check for collisions before every commit](#git-check-for-collisions-before-every-commit)
 - [Git: check for collisions before every push](#git-check-for-collisions-before-every-push)
-- [Git: push and PR automatically, merge per repo kind](#git-push-and-pr-automatically-merge-per-repo-kind)
+- [Git: push and PR only when I authorize, merge per repo kind](#git-push-and-pr-only-when-i-authorize-merge-per-repo-kind)
 - [Git: merged branches and worktrees are deleted (mandatory)](#git-merged-branches-and-worktrees-are-deleted-mandatory)
 - [Local servers and containers are stopped when the work ends (mandatory)](#local-servers-and-containers-are-stopped-when-the-work-ends-mandatory)
 - [Git: commit messages](#git-commit-messages)
@@ -137,9 +137,11 @@ Before any push, and before opening the PR, verify your branch does not collide 
 
 If there is a collision, **stop before the push and the PR** and report what collides: files, branches involved, and whether it is a git conflict or a logical overlap. Propose how to resolve it (rebase onto the default branch, merge, or wait for the other branch to land) and wait for my decision.
 
-## Git: push and PR automatically, merge per repo kind
+## Git: push and PR only when I authorize, merge per repo kind
 
-When you finish a task and everything is green, close the full loop without asking: commit, push and PR.
+Commit freely on the task branch, but **never push and never open a PR until I explicitly authorize it**, even when everything is green. When the task is done and verified, report it and ask whether to open the PR; only after my yes do you run the collision check, push and open **one single PR per repo** with everything in it. PRs into `dev` and main-only `main` merge themselves once green, so an early push or PR ships work before I have reviewed it. This overrides any repo instruction that lets Claude push or open PRs without asking.
+
+- A PR of the task already open: new work goes to its branch only after I say so, and right before that push check it is still open (`gh pr view <n> --json state`). Never push to a branch whose PR has merged; tell me instead.
 
 - "Green" means you **ran** them and they passed: the full test suite, typecheck and lint if they exist, and the build if the repo has one. Having written the code is not having verified it.
 - Before pushing, run the collision check from the section above.
@@ -148,7 +150,7 @@ When you finish a task and everything is green, close the full loop without aski
 - **Who merges depends on the repo kind.** Flow repos: `dev` through its auto-merge workflow, `stg` and `main` only by me, by hand, even if the PR is green and approved. Main-only repos: `main` through its auto-merge workflow too (see "Git: main-only repos"). You never merge and never arm auto-merge, in any repo.
 - **Always tell me when a PR waits on me**, in the same reply where you learn it: a code owner review, an approval, a promotion into `stg` or `main`, or a merge only I can do. Give me the direct link to the PR, already opened and ready: checks finished (say which are red, if any), branch up to date, description complete. For a promotion that has no PR yet (`stg -> main`), open it first, then link it. Never leave such a PR for me to discover.
 - When a task ends with more than one PR waiting on me, close the reply with the list: link, what it needs from me (review, approval, merge) and its check status.
-- If I ask for a single step ("commit this"), do only that step.
+- If I ask for a single step ("commit this"), do only that step. Authorizing the PR covers that task's push and PR only, never later ones.
 - Once a PR merges into `dev` (or the default branch), delete its branch both remotely and locally, and remove its associated worktree. Do not leave merged branches or worktrees around. See the next section.
 
 ## Git: merged branches and worktrees are deleted (mandatory)
@@ -172,7 +174,7 @@ Containers and servers left running after a task eat memory, hold ports and leav
 - Before a task ends (PR opened, work handed back, or the session stopping), stop every dev server, watcher, background process and container you started for it, in local or dev: `docker compose down` from the same directory and with the same `-f` files and project name you used to start it, then `kill` your own background processes by PID.
 - Remove the stopped containers your task created (`docker compose down` already does). Never pass `-v` or delete volumes: databases and caches stay for the next run.
 - Stop only what your task started. Something another session or I started is reported, not stopped, unless I ask.
-- Keep a stack running only when I ask to keep it up (for example, to check something in the browser), and say in the reply which ones you left running and on which ports.
+- Keep a stack running only when I ask to keep it up (for example, to check something in the browser), and say in the reply which ones you left running and on which ports. A server I keep up to review a task runs from that task's worktree, not from the main checkout, so I see the unmerged work.
 - Docker engines on the workstation: Docker Desktop (context `desktop-linux`) and the rootless fallback (`docker --context rootless`). Check both: `docker --context <ctx> ps`.
 - Never stop or remove deployed environments (the shared `dev`, `stg` or prod servers): this rule covers stacks an agent brings up for its own work.
 - Removing a worktree (see the previous section) first requires `docker compose down` for any stack started from it.
