@@ -92,7 +92,7 @@ are excluded from all of it. It covers:
 - Git: the dev/stg/main flow for repos that use it (the fallback described
   above), issue labels and issue templates.
 - Git: collision checks before every commit and every push.
-- Git: push and PR automatically, merge only when asked.
+- Git: push and one single PR per repo only when the owner authorizes it; you never merge.
 - Commit message and PR body conventions, testing, docs upkeep with the
   `docs-sync` skill, and bootstrapping a per-project `CLAUDE.md`.
 
