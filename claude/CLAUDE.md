@@ -175,7 +175,7 @@ Containers and servers left running after a task eat memory, hold ports and leav
 - Remove the stopped containers your task created (`docker compose down` already does). Never pass `-v` or delete volumes: databases and caches stay for the next run.
 - Stop only what your task started. Something another session or I started is reported, not stopped, unless I ask.
 - Keep a stack running only when I ask to keep it up (for example, to check something in the browser), and say in the reply which ones you left running and on which ports. A server I keep up to review a task runs from that task's worktree, not from the main checkout, so I see the unmerged work.
-- Docker engines on the workstation: Docker Desktop (context `desktop-linux`) and the rootless fallback (`docker --context rootless`). Check both: `docker --context <ctx> ps`.
+- Docker engine on the WSL2 workstation: Ubuntu's own Docker Engine (systemd `docker.service`, context `default`); Docker Desktop is not used. Another machine may use other engines: run `docker context ls` and check every context it lists (`docker --context <ctx> ps`).
 - Never stop or remove deployed environments (the shared `dev`, `stg` or prod servers): this rule covers stacks an agent brings up for its own work.
 - Removing a worktree (see the previous section) first requires `docker compose down` for any stack started from it.
 
