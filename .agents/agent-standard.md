@@ -45,6 +45,7 @@ Every product repository has, committed:
 | `.agents/agent-standard.md` | Every agent, through `AGENTS.md`                     | Byte-for-byte copy of this file. Never edited in the repo: change it here, then recopy.  |
 | `CLAUDE.md`                 | Claude Code                                          | Imports `@AGENTS.md`, so Claude reads the same text, plus `@.claude/shared-git-flow.md`. |
 | `.claude/settings.json`     | Claude Code                                          | Registers the layer 2 hooks of this package, written by `setup.sh --claude`.             |
+| `.claude/standards/`        | Claude Code                                          | The layer 2 hooks themselves, copied from this package. Never edited in the repo.        |
 
 Templates for `AGENTS.md` and `CLAUDE.md` are in `templates/agents/`.
 
@@ -135,6 +136,17 @@ an interface: application, page, docs site and backend templates or emails.
 - Inside a library, a new component is built only from the library's own
   foundation tokens and its existing atoms and molecules, never as a
   one-off with its own styles.
+- Inside a library, every component the agent creates or changes leaves with
+  a complete Docs page, held to the
+  [completeness checklist](engineering-standard/design-system-documentation-standard.md#completeness)
+  of the Design System Documentation Standard:
+  - It checks the page against the component's source: composition, every
+    variant, size and state, every prop, every claim and its test.
+  - It fixes in the component, with a test, any defect the page would
+    otherwise have to describe.
+  - Asked to review or document a library, it runs the checklist on every
+    component, never on a sample.
+  - It reports the work done only once the library's page checks pass.
 
 ## Develop inside the container
 
@@ -145,8 +157,9 @@ up (`docker compose --env-file .env.local up --build`, or the command the
 repo's `AGENTS.md` gives) and from then on everything runs in it:
 
 - Dependencies, toolchains and env files live in the image and the Compose
-  project, never on the workstation. The workstation has Docker and git, and
-  nothing else is installed for the project: no `pip install`, `npm install`,
+  project, never on the workstation. The workstation has Docker Engine with
+  the Compose v2 and Buildx plugins, and git; nothing else is installed for
+  the project: no `pip install`, `npm install`,
   `uv sync` or language runtime on the host, not even for the editor (the
   editor attaches through `.devcontainer/devcontainer.json`).
 - Installing, adding a dependency, running tests, linters, migrations and
@@ -162,6 +175,13 @@ repo's `AGENTS.md` gives) and from then on everything runs in it:
   task and PR.
 - Parallel worktrees of one repo never run their servers at the same time
   (ports belong to the repo role, see the Environment Standard).
+- Before `docker compose up`, the agent checks whether a Compose project of
+  the same product is already running or building (`docker compose ls`, and
+  running `docker compose` processes such as `pgrep -af 'docker compose'`).
+  If one is, it does not start a second one on it: it uses the running one
+  or tells the person operating it, since another agent or person may own
+  it. It starts only the services or profiles the task needs
+  (`docker compose up --build <service>`), never extra profiles.
 
 ## Commits
 
@@ -276,15 +296,37 @@ collides, and stop.
 
 Rules in prose rely on the agent following them. These layers do not:
 
-| Layer                                  | Where                               | Applies to                         | Can a person skip it                         |
-| -------------------------------------- | ----------------------------------- | ---------------------------------- | -------------------------------------------- |
-| 1. Git hooks (`hooks/`)                | Every clone where `setup.sh` ran    | Any agent and any person           | Yes, `--no-verify` or not running `setup.sh` |
-| 2. Claude Code hooks (`claude-hooks/`) | `.claude/settings.json` of the repo | Claude Code sessions               | Yes, by editing local settings               |
-| 3. CI and branch protection            | GitHub                              | Everything that reaches the remote | No                                           |
+| Layer                                  | Where                            | Applies to                         | Can a person skip it                         |
+| -------------------------------------- | -------------------------------- | ---------------------------------- | -------------------------------------------- |
+| 1. Git hooks (`hooks/`)                | Every clone where `setup.sh` ran | Any agent and any person           | Yes, `--no-verify` or not running `setup.sh` |
+| 2. Claude Code hooks (`claude-hooks/`) | `.claude/standards/` of the repo | Claude Code sessions               | Yes, by editing local settings               |
+| 3. CI and branch protection            | GitHub                           | Everything that reaches the remote | No                                           |
 
-Layer 3 is the real gate: commit lint, PR title, PR base validation, required
-checks and protected branches reject what breaks the rules whatever tool
-produced it. Layers 1 and 2 only make the agent find out earlier.
+Layer 3 is the real gate: commit lint, PR title, PR base validation,
+`shared-agent-standard.yml`, required checks and protected branches reject
+what breaks the rules whatever tool produced it. Layers 1 and 2 make the agent
+find out before anything leaves the machine.
+
+The layer 2 hooks are committed in `.claude/standards/`, so they run in every
+clone, worktree and cloud session with no install step. Beyond the git rules
+they enforce:
+
+- [Develop inside the container](#develop-inside-the-container): the project
+  toolchain (package managers, test runners, linters, `python -m pytest`,
+  `manage.py`) is denied on the host when the repo has a Compose file, with
+  the `docker compose` command to use instead; in a repo without one it asks.
+  Inside a container, and in a remote or CI session with no Docker, it allows.
+- The em-dash: no file write, edit or command may contain it, and a chat reply
+  that does is sent back to be rewritten. The pre-commit hook rejects added
+  lines with it, and `shared-agent-standard.yml` rejects a pull request that
+  adds one.
+- This standard in context: at every session start, resume and compaction,
+  the whole of `.agents/agent-standard.md` and the state of the repo's Docker
+  environment are added to the session, so no summary can drop a rule.
+
+`shared-agent-standard.yml` also fails a pull request when `.claude/standards/`
+is missing, differs from its release or is not registered in
+`.claude/settings.json`.
 
 ## Setting up a collaborator's machine
 
@@ -293,11 +335,12 @@ run in worktrees of it, see [Before the first change](#before-the-first-change))
 
 1. Install the repo's dependencies, which include `@lumina-w/dev-standards`.
 2. Run `bash node_modules/@lumina-w/dev-standards/setup.sh --claude`. It
-   installs the git hooks and the Claude Code hook links, and registers the
-   hooks in `.claude/settings.json`. It needs `jq`.
+   installs the git hooks, copies the Claude Code hooks into
+   `.claude/standards/` and registers them in `.claude/settings.json`; commit
+   both. It needs `jq`. Every later release refreshes them through its
+   upgrade PR.
 3. Open the repo in the agent. Claude Code asks once to trust the project
-   settings; accept them, or the layer 2 hooks do not run. Until `setup.sh`
-   has run, Claude Code reports that the hook scripts are missing.
+   settings; accept them, or the layer 2 hooks do not run.
 4. Keep personal preferences in user-level config (`~/.claude/CLAUDE.md`,
    `~/.codex/AGENTS.md` and similar), never in the repo.
 
